@@ -9,6 +9,7 @@ const router = express.Router();
 router
   .post("/teachers",authGuard,roleGuard('admin'),teacherMiddleware.teacherAddSchema,teacherController.addTeacher)
   .get("/teachers/all",authGuard,roleGuard('admin'), teacherController.getAllTeachers)
+  .get('/teachers/courses/my', authGuard,roleGuard('teacher'), teacherController.myCourses)
   .delete('/teachers/:teacherId', authGuard, roleGuard('admin'), teacherController.deleteTeacher)
   .put("/teachers/:teacherId", authGuard, roleGuard('admin'), teacherMiddleware.updateTeacherSchema, teacherController.updateTeacher)
 

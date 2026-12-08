@@ -18,7 +18,7 @@ export default {
     const { banner, intro_video } = req.files;
 
     const allowedImages = [".jpg", ".jpeg", ".png", ".svg", ".webp"];
-    const allowedVideos = [".mp4", ".mov", ".avi", ".webm"];
+    const allowedVideos = [".mp4", ".mov", ".avi", ".webm", ".mkv"];
 
     const bannerExtname = extname(banner.name).toLowerCase();
     const videoExtname = extname(intro_video.name).toLowerCase();
@@ -27,7 +27,7 @@ export default {
       return next(
         new UnsupportedMediaTypeError(
           415,
-          "Banner faqat rasm formatida bo'lishi kerak (.jpg, .jpeg, .png, .svg, .webp)!",
+          "Banner faqat rasm formatida bo'lishi kerak (.jpg, .png, .webp, .avi)!",
         ),
       );
     }
@@ -36,7 +36,7 @@ export default {
       return next(
         new UnsupportedMediaTypeError(
           415,
-          "Intro video faqat video formatida bo'lishi kerak (.mp4, .mov, .avi, .webm)!",
+          "Intro video faqat video formatida bo'lishi kerak (.mp4, .mov, .mkv)!",
         ),
       );
     }

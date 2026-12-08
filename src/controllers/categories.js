@@ -14,8 +14,8 @@ class CategoryController {
     return res.status(resData.status).json(resData);
   }
 
-  async updateCategories(req, res, next) {
-    let resData = await categoriesService.updateCategories(req, next);
+  async updateCategories(req, res) {
+    let resData = await categoriesService.updateCategories(req);
 
     return res.status(resData.status).json(resData);
   }

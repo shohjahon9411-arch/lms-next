@@ -22,7 +22,7 @@ class CategoriesService {
         message: "Category is successfully created!",
       };
     } catch (error) {
-      return next(new InternalServerError(500, error))
+      next(new InternalServerError(500, error))
     }
   }
 
@@ -35,7 +35,7 @@ class CategoriesService {
     };
   }
 
-  async updateCategories(req, next) {
+  async updateCategories(req) {
     const { categoryId } = req.params;
     const { name } = req.body;
 
@@ -51,19 +51,7 @@ class CategoriesService {
       };
     }
 
-    if (!name) {
-      return { status: 400, message: "No data provided for update!" };
-    }
-
-    const duplicate = await pool.query(
-      "select id from categories where name = $1 and id <> $2",
-      [name, categoryId],
-    );
-    if (duplicate.rows.length) {
-      return next(new ConflictError(409, "This category was already created!"));
-    }
-
-    await pool.query("update categories set name = $1 where id = $2", [name, categoryId]);
+    await pool.query("update categories set name=$1 where id=$2", [name, categoryId]);
 
     return { status: 200, message: "Category updated" };
   }

@@ -54,9 +54,20 @@ class TeacherService {
     };
   }
 
+  async myCourses(req, next) {
+      const teacherId = req.user.id 
+
+      const courses = await pool.query('select * from courses where teacher_id = $1', [teacherId])
+
+      return {
+        status: 200,
+        data: courses.rows
+      }
+  }
+
   async updateTeacher(req) {
     const { teacherId } = req.params;
-    const { fullname, phone, password, experience, job, site, description, facebook, telegram, instagram, linkedin, github } = req.body;
+    const { fullname, phone, password } = req.body;
 
     let upTeacher = await pool.query("select * from teachers where id = $1", [
       teacherId,
@@ -69,45 +80,25 @@ class TeacherService {
       };
     }
 
+    const values = [teacherId];
+    const updates = [];
+    if (fullname) {
+      values.push(fullname);
+      updates.push(`fullname=$${values.length}`);
+    }
     if (phone) {
-      const duplicate = await pool.query(
-        "select id from teachers where phone = $1 and id <> $2",
-        [phone, teacherId],
-      );
-      if (duplicate.rows.length) {
-        return { status: 409, message: "This phone number is already in use!" };
-      }
+      values.push(phone);
+      updates.push(`phone=$${values.length}`);
     }
-
-    const allowedFields = {
-      fullname,
-      phone,
-      experience,
-      job,
-      site,
-      description,
-      facebook,
-      telegram,
-      instagram,
-      linkedin,
-      github,
-    };
     if (password) {
-      allowedFields.password = await argon.hash(password);
+      values.push(await argon.hash(password));
+      updates.push(`password=$${values.length}`);
     }
-
-    const entries = Object.entries(allowedFields).filter(([, value]) => value !== undefined);
-    if (!entries.length) {
+    if (!updates.length) {
       return { status: 400, message: "No data provided for update!" };
     }
 
-    const fields = entries.map(([field], index) => `${field} = $${index + 1}`);
-    const values = entries.map(([, value]) => value);
-    values.push(teacherId);
-    await pool.query(
-      `update teachers set ${fields.join(", ")} where id = $${values.length}`,
-      values,
-    );
+    await pool.query(`update teachers set ${updates.join(", ")} where id=$1`, values);
 
     return { status: 200, message: "Teacher updated" };
   }
@@ -130,7 +121,7 @@ class TeacherService {
 
     return {
       status: 200,
-      message: "Teacher is successfully deleted!",
+      message: "Teacher is succesfully deleted!",
     };
   }
 }

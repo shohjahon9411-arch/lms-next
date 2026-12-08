@@ -1,7 +1,7 @@
 import pool from "../config/db.js";
 import { extname, join } from "path";
 import fs from "fs";
-import { InternalServerError, NotFoundError } from "../utils/error.js";
+import { ForbiddenError, InternalServerError, NotFoundError } from "../utils/error.js";
 
 class CourseService {
   async addCourse(req, next) {
@@ -10,8 +10,8 @@ class CourseService {
       const { name, description, level, price, category_id } = req.body;
       let teacherId = req.user.id;
 
-      const banner_name = `${Date.now()}-${banner.md5 || Math.random().toString(16).slice(2)}${extname(banner.name).toLowerCase()}`;
-      const intro_name = `${Date.now()}-${intro_video.md5 || Math.random().toString(16).slice(2)}${extname(intro_video.name).toLowerCase()}`;
+      let banner_name = Date.now() + extname(banner.name);
+      let intro_name = Date.now() + extname(intro_video.name);
 
       const existCategory = await pool.query(
         "select * from categories where id = $1",
@@ -34,23 +34,26 @@ class CourseService {
         ],
       );
 
-      const imageDirectory = join(process.cwd(), "src", "uploads", "images");
-      const videoDirectory = join(process.cwd(), "src", "uploads", "videos");
-      fs.mkdirSync(imageDirectory, { recursive: true });
-      fs.mkdirSync(videoDirectory, { recursive: true });
-      await new Promise((resolve, reject) => {
-        banner.mv(join(imageDirectory, banner_name), (error) => error ? reject(error) : resolve());
-      });
-      await new Promise((resolve, reject) => {
-        intro_video.mv(join(videoDirectory, intro_name), (error) => error ? reject(error) : resolve());
-      });
+      const imageDir = join(process.cwd(), "src", "uploads", "images");
+      const videoDir = join(process.cwd(), "src", "uploads", "videos");
+      await fs.promises.mkdir(imageDir, { recursive: true });
+      await fs.promises.mkdir(videoDir, { recursive: true });
+
+      await Promise.all([
+        new Promise((resolve, reject) => {
+          banner.mv(join(imageDir, banner_name), (err) => err ? reject(err) : resolve());
+        }),
+        new Promise((resolve, reject) => {
+          intro_video.mv(join(videoDir, intro_name), (err) => err ? reject(err) : resolve());
+        }),
+      ]);
 
       return {
         status: 201,
         message: "Course added!",
       };
     } catch (error) {
-      return next(new InternalServerError(500, error));
+      next(new InternalServerError(500, error));
     }
   }
 
@@ -62,7 +65,7 @@ class CourseService {
         data: courses.rows,
       };
     } catch (error) {
-      return next(new InternalServerError(500, error));
+      next(new InternalServerError(500, error));
     }
   }
 
@@ -80,11 +83,11 @@ class CourseService {
         return next(new NotFoundError(404, "Course not found with this id!"));
       }
 
-      const oldCourse = existCourse.rows[0];
-
-      if (req.user.role === "teacher" && oldCourse.teacher_id !== req.user.id) {
-        return next(new NotFoundError(404, "Course not found with this id!"));
+      if (req.user.role === "teacher" && existCourse.rows[0].teacher_id != req.user.id) {
+        return next(new ForbiddenError(403, "You can not update this course"));
       }
+
+      const oldCourse = existCourse.rows[0];
 
       const updatedName = name || oldCourse.name;
       const updatedDescription = description || oldCourse.description;
@@ -107,7 +110,7 @@ class CourseService {
         message: "Course successfully updated!",
       };
     } catch (error) {
-      return next(new InternalServerError(500, error));
+      next(new InternalServerError(500, error));
     }
   }
 
@@ -124,8 +127,8 @@ class CourseService {
         return next(new NotFoundError(404, "Course is not found with this id!"));
       }
 
-      if (req.user.role === "teacher" && delCourse.rows[0].teacher_id !== req.user.id) {
-        return next(new NotFoundError(404, "Course is not found with this id!"));
+      if (req.user.role === "teacher" && delCourse.rows[0].teacher_id != req.user.id) {
+        return next(new ForbiddenError(403, "You can not delete this course"));
       }
 
       await pool.query("delete from courses where id = $1", [courseId]);
@@ -135,7 +138,7 @@ class CourseService {
         message: "Course is successfully deleted!",
       };
     } catch (error) {
-      return next(new InternalServerError(500, error));
+      next(new InternalServerError(500, error));
     }
   }
 }

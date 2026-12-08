@@ -3,14 +3,13 @@ import JWT from "jsonwebtoken";
 
 export default (req, res, next) => {
   try {
-    const tokenHeader = req.headers.authorization || req.headers.token;
-    const token =
-      typeof tokenHeader === "string" && tokenHeader.startsWith("Bearer ")
-        ? tokenHeader.slice(7)
-        : tokenHeader;
+    const authorization = req.headers.authorization;
+    const token = authorization?.startsWith("Bearer ")
+      ? authorization.slice(7)
+      : req.headers.token;
 
     if (!token) {
-      return next(new UnAuthorizationError(401, "Unauthorized"));
+      return next(new UnAuthorizationError(401, "Unauthorizated"));
     }
 
     const user = JWT.verify(token, process.env.JWT_SECRET);
@@ -18,6 +17,9 @@ export default (req, res, next) => {
     req.user = user
     return next()
   } catch (error) {
-    return next(new BadRequestError(401, "Invalid or expired token"));
+    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
+        return next(new BadRequestError(400, error.message))
+    }
+    return next(error)
   }
 };

@@ -4,37 +4,34 @@ import appRouter from './routers/index.js'
 import fileUpload from 'express-fileupload'
 import fs from 'fs'
 import { join } from 'path'
-import { fileURLToPath } from 'url'
 config()
 
 const app = express()
 app.use(express.json())
 app.use(fileUpload())
 app.use(appRouter)
-app.use('/uploads', express.static(join(process.cwd(), 'src', 'uploads')))
 
 app.use((req, res) => {
-    return res.status(404).json({
+    res.status(404).json({
         status: 404,
-        message: 'Route not found'
+        message: "Route not found"
     })
 })
 
-app.use((error, req, res, next) => {
-    const status = error.status || 500
-
-    if (status < 500) {
-        return res.status(error.status).json({
-            status,
-            message: error.message || 'Request failed'
+app.use((err, req, res, next) => {
+    if (err.status && err.status >= 400 && err.status < 500) {
+        return res.status(err.status).json({
+            status: err.status,
+            message: err.message
         })
     }
 
-    const logDirectory = join(process.cwd(), 'src', 'logs')
-    fs.mkdirSync(logDirectory, { recursive: true })
+    const status = err.status || 500
+    const logDir = join(process.cwd(), 'src', 'logs')
+    fs.mkdirSync(logDir, { recursive: true })
     fs.appendFileSync(
-        join(logDirectory, 'logger.txt'),
-        `[${new Date().toLocaleString()}_${req.method}_${req.url}_${error.name}_${error.message}]\n`
+        join(logDir, 'logger.txt'),
+        `[${new Date().toLocaleString()}_${req.method}_${req.url}_${err.name}_${err.message}]\n`
     )
     return res.status(status).json({
         status,
@@ -42,12 +39,5 @@ app.use((error, req, res, next) => {
     })
 })
 
-
 const port = process.env.PORT || 3000
-const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === join(process.argv[1])
-
-if (isDirectRun) {
-    app.listen(port, () => console.log('Server is running on ' + port))
-}
-
-export default app
+app.listen(port, () => console.log('Server is running on ' + port))
